@@ -4,8 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@Suppress("DEPRECATION")
 class InvoiceDocumentPolicyTest {
+    @Suppress("DEPRECATION")
     @Test fun enforcesTaxDocumentConsistency() {
         val seller = "29ABCDE1234F1ZW"
         assertEquals("TAX_INVOICE", InvoiceDocumentPolicy.resolve(null, seller, 5.0))

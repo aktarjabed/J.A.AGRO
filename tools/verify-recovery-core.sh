@@ -45,6 +45,46 @@ fun main() {
     check(InvoiceDocumentPolicy.resolve(null, seller, 0L, isCompositionDealer = true) == DocumentType.BILL_OF_SUPPLY)
     check(runCatching { InvoiceDocumentPolicy.resolve(DocumentType.TAX_INVOICE, seller, 0L, isCompositionDealer = true) }.isFailure)
     check(runCatching { InvoiceDocumentPolicy.resolve(null, seller, 1L, isCompositionDealer = true) }.isFailure)
+    check(GstinValidator.stateCode(seller) == "29")
+    check(GstinValidator.supplyType(seller, "29") == GstSupplyType.INTRA_STATE)
+    check(GstinValidator.supplyType(seller, "07") == GstSupplyType.INTER_STATE)
+    check(runCatching { GstinValidator.supplyType(seller, "AB") }.isFailure)
+    check(runCatching {
+        com.aktarjabed.inbusiness.domain.invoice.GstLine(
+            amountPaise = 1000L, rateBps = 500, mode = GstAmountMode.EXCLUSIVE,
+            supplyType = GstSupplyType.INTER_STATE,
+            taxablePaise = 1000L, taxPaise = 50L, cgstPaise = 25L, sgstPaise = 25L, igstPaise = 0L,
+            totalPaise = 1050L,
+        )
+    }.isFailure)
+    check(runCatching {
+        com.aktarjabed.inbusiness.domain.invoice.GstLine(
+            amountPaise = 1000L, rateBps = 500, mode = GstAmountMode.EXCLUSIVE,
+            supplyType = GstSupplyType.INTRA_STATE,
+            taxablePaise = 1000L, taxPaise = 50L, cgstPaise = 0L, sgstPaise = 0L, igstPaise = 50L,
+            totalPaise = 1050L,
+        )
+    }.isFailure)
+    val normEntries = listOf(
+        HsnEntry("31051000", " KGs ", 500, 1000L, GstCalculator.calculateLine(10000L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE)),
+        HsnEntry("31051000", "kgs", 500, 500L, GstCalculator.calculateLine(2500L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE)),
+    )
+    val normHsn = HsnAggregator.summarize(normEntries)
+    check(normHsn.size == 1 && normHsn[0].uqc == "KGS" && normHsn[0].quantityMilli == 1500L)
+    val calcInput = com.aktarjabed.inbusiness.domain.invoice.InvoiceCalculationInput(
+        lines = listOf(
+            com.aktarjabed.inbusiness.domain.invoice.InvoiceLineInput("Input", "31051000", "KGS", 1000L, 10000L, 500, GstAmountMode.EXCLUSIVE),
+        ),
+        discountRequestedPaise = 500L,
+        sellerGstin = seller,
+        placeOfSupplyStateCode = "29",
+        requestedDocumentType = null,
+        isCompositionDealer = false,
+    )
+    val calc = com.aktarjabed.inbusiness.domain.invoice.InvoiceCalculator.compute(calcInput)
+    check(calc.documentType == DocumentType.TAX_INVOICE)
+    check(calc.taxablePaise + calc.taxPaise == calc.grandTotalPaise)
+    check(calc.discountAllocation.sum() == 500L)
     repeat(2000) {
         val amount = random.nextLong(0L, 10000000L)
         val rate = listOf(0, 25, 300, 500, 1200, 1800, 2800)[random.nextInt(7)]
@@ -68,7 +108,7 @@ fun main() {
     check(hsn.size == 1 && hsn[0].quantityMilli == 2000L && hsn[0].taxablePaise == 12500L && hsn[0].taxPaise == 625L)
     val totals = InvoiceTotals.aggregate(listOf(intra, inter))
     check(totals.totalPaise == 24567L)
-    println("PASS: 10000 discount cases, 2000 GST cases, GSTIN, document policy, HSN aggregation and invoice totals")
+    println("PASS: discount, GSTIN, document policy incl. composition, GST line/invoice, HSN, supply-type invariants, and InvoiceCalculator facade")
 }
 KT
 kotlinc "$root"/*.kt "$work/Main.kt" -include-runtime -d "$work/core.jar"

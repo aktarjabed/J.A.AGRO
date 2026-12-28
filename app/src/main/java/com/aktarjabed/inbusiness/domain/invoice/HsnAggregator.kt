@@ -12,7 +12,7 @@ data class HsnEntry(
         require(hsn.length in 4..8 && hsn.all { it in '0'..'9' }) {
             "HSN/SAC must be 4 to 8 digits"
         }
-        require(uqc.isNotBlank()) { "UQC is required" }
+        require(uqc.trim().isNotBlank()) { "UQC is required" }
         require(quantityMilli >= 0L) { "Quantity must be non-negative" }
         require(rateBps in 0..GstCalculator.MAX_RATE_BPS) { "GST rate out of bounds" }
         require(line.rateBps == rateBps) { "HSN entry rate must match line rate" }
@@ -33,8 +33,10 @@ data class HsnSummaryRow(
 )
 
 object HsnAggregator {
+    private fun normalizedUqc(uqc: String) = uqc.trim().uppercase()
+
     fun summarize(entries: List<HsnEntry>): List<HsnSummaryRow> =
-        entries.groupBy { Triple(it.hsn, it.uqc, it.rateBps) }
+        entries.groupBy { Triple(it.hsn, normalizedUqc(it.uqc), it.rateBps) }
             .map { (key, items) ->
                 var quantity = 0L
                 var taxable = 0L
