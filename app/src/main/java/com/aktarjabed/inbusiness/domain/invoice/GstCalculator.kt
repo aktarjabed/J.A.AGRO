@@ -41,6 +41,12 @@ data class GstLine(
         require(totalPaise == Math.addExact(taxablePaise, taxPaise)) {
             "Total must equal taxable value plus tax"
         }
+        require(supplyType == GstSupplyType.INTER_STATE || igstPaise == 0L) {
+            "Intra-state supply must have zero IGST"
+        }
+        require(supplyType == GstSupplyType.INTRA_STATE || (cgstPaise == 0L && sgstPaise == 0L)) {
+            "Inter-state supply must have zero CGST and SGST"
+        }
         when (mode) {
             GstAmountMode.EXCLUSIVE -> require(amountPaise == taxablePaise) {
                 "Exclusive amount must equal taxable value"

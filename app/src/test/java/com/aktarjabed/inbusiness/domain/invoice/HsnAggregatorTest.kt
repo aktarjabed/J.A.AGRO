@@ -31,6 +31,19 @@ class HsnAggregatorTest {
         assertEquals(1_120L, summary[2].totalPaise)
     }
 
+    @Test fun normalizesUqcCaseAndWhitespaceForGrouping() {
+        val line = line(1_000L, 500, GstSupplyType.INTRA_STATE)
+        val entries = listOf(
+            HsnEntry("31051000", " KGs ", 500, 1_000L, line),
+            HsnEntry("31051000", "kgs", 500, 500L, line),
+            HsnEntry("31051000", "KGS", 500, 250L, line),
+        )
+        val summary = HsnAggregator.summarize(entries)
+        assertEquals(1, summary.size)
+        assertEquals("KGS", summary[0].uqc)
+        assertEquals(1_750L, summary[0].quantityMilli)
+    }
+
     @Test fun validatesEntryShapeAndRateConsistency() {
         val line = line(1_000L, 500, GstSupplyType.INTRA_STATE)
         assertTrue(runCatching { HsnEntry("123", "KGS", 500, 1L, line) }.isFailure)

@@ -41,4 +41,28 @@ object GstinValidator {
 
     private fun valueToChar(value: Int): Char =
         if (value < 10) '0' + value else 'A' + (value - 10)
+
+    /** Two-digit state code from a validated GSTIN (e.g. `"29"` for Karnataka). */
+    fun stateCode(gstin: String): String {
+        val normalized = normalize(gstin)
+        require(isValid(normalized)) { "Invalid GSTIN" }
+        return normalized.substring(0, 2)
+    }
+
+    /**
+     * Resolves the [GstSupplyType] by comparing the seller GSTIN state code with the
+     * place-of-supply state code. Missing seller GSTIN or place-of-supply defaults to
+     * INTRA_STATE; differing state codes resolve to INTER_STATE.
+     */
+    fun supplyType(sellerGstin: String?, placeOfSupplyStateCode: String): GstSupplyType {
+        require(placeOfSupplyStateCode.length == 2 && placeOfSupplyStateCode.all { it in '0'..'9' }) {
+            "Invalid place-of-supply state code"
+        }
+        val sellerState = sellerGstin?.let { stateCode(it) }
+        return if (sellerState != null && sellerState != placeOfSupplyStateCode) {
+            GstSupplyType.INTER_STATE
+        } else {
+            GstSupplyType.INTRA_STATE
+        }
+    }
 }

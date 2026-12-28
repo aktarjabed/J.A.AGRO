@@ -3,8 +3,8 @@
 **NOT MERGE READY / NO-GO.** This branch contains isolated core code and tests, not the restored Android project. Direct archive-to-Git transfer was blocked by DNS resolution of github.com. The Android build was blocked before Gradle initialization by services.gradle.org DNS failure. The separate recovered source candidate has local integration patches; these are not in this branch. No private business PDFs, real GSTIN, customer records, catalogues or screenshots were committed by this remediation.
 
 ## Update — 28 December 2026
-- Domain core expanded with typed document policy, GSTIN format/checksum validation, integer-paise GST line/invoice calculations (exclusive and inclusive, intra-state and inter-state), HSN summary aggregation, and BigDecimal price input for discount allocation.
-- Standalone recovery core verification and 16 JUnit tests passed locally on Kotlin 2.4.0/JVM. Android build source is still not imported; the Android source gate remains intentionally expected to fail.
+- Domain core expanded with typed document policy, GSTIN format/checksum validation, integer-paise GST line/invoice calculations (exclusive and inclusive, intra-state and inter-state), HSN summary aggregation, explicit composition-dealer handling, deprecation of the legacy Double/String document-policy overload, and BigDecimal price input for discount allocation.
+- Standalone recovery core verification and 17 JUnit tests passed locally on Kotlin 2.4.0/JVM. Android build source is still not imported; the Android source gate remains intentionally expected to fail.
 
 ## Evidence
 - Standalone Kotlin recovery core script: exit 0; 10,000 randomized discount cases, rounding regression, nine document-policy checks.
