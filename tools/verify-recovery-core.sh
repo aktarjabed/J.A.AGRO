@@ -42,6 +42,9 @@ fun main() {
     check(runCatching { InvoiceDocumentPolicy.resolve("TAX_INVOICE", null, 0.0) }.isFailure)
     check(runCatching { InvoiceDocumentPolicy.resolve(null, seller, Double.NaN) }.isFailure)
     check(runCatching { InvoiceDocumentPolicy.resolve(null, "29ABCDE1234F1ZX", 0L) }.isFailure)
+    check(InvoiceDocumentPolicy.resolve(null, seller, 0L, isCompositionDealer = true) == DocumentType.BILL_OF_SUPPLY)
+    check(runCatching { InvoiceDocumentPolicy.resolve(DocumentType.TAX_INVOICE, seller, 0L, isCompositionDealer = true) }.isFailure)
+    check(runCatching { InvoiceDocumentPolicy.resolve(null, seller, 1L, isCompositionDealer = true) }.isFailure)
     repeat(2000) {
         val amount = random.nextLong(0L, 10000000L)
         val rate = listOf(0, 25, 300, 500, 1200, 1800, 2800)[random.nextInt(7)]

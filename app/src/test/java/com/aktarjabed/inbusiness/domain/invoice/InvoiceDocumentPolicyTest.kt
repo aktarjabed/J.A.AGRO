@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@Suppress("DEPRECATION")
 class InvoiceDocumentPolicyTest {
     @Test fun enforcesTaxDocumentConsistency() {
         val seller = "29ABCDE1234F1ZW"
@@ -35,5 +36,32 @@ class InvoiceDocumentPolicyTest {
         assertTrue(runCatching { InvoiceDocumentPolicy.resolve(null, "29ABCDE1234F1ZX", 0L) }.isFailure)
         assertTrue(runCatching { InvoiceDocumentPolicy.resolve(null, seller, -1L) }.isFailure)
         assertTrue(runCatching { InvoiceDocumentPolicy.resolve(DocumentType.BILL_OF_SUPPLY, seller, 1L) }.isFailure)
+    }
+
+    @Test fun enforcesCompositionDealerRules() {
+        val seller = "29ABCDE1234F1ZW"
+        assertEquals(
+            DocumentType.BILL_OF_SUPPLY,
+            InvoiceDocumentPolicy.resolve(null, seller, 0L, isCompositionDealer = true),
+        )
+        assertEquals(
+            DocumentType.CASH_MEMO,
+            InvoiceDocumentPolicy.resolve(DocumentType.CASH_MEMO, seller, 0L, isCompositionDealer = true),
+        )
+        assertTrue(
+            runCatching {
+                InvoiceDocumentPolicy.resolve(DocumentType.TAX_INVOICE, seller, 0L, isCompositionDealer = true)
+            }.isFailure,
+        )
+        assertTrue(
+            runCatching {
+                InvoiceDocumentPolicy.resolve(DocumentType.BILL_OF_SUPPLY, seller, 1L, isCompositionDealer = true)
+            }.isFailure,
+        )
+        assertTrue(
+            runCatching {
+                InvoiceDocumentPolicy.resolve(null, null, 0L, isCompositionDealer = true)
+            }.isFailure,
+        )
     }
 }
