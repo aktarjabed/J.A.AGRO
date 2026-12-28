@@ -52,7 +52,7 @@ class GstCalculatorTest {
         assertEquals(8_475L, line.taxablePaise)
         assertEquals(1_525L, line.taxPaise)
         assertEquals(10_000L, line.totalPaise)
-        assertEquals(line.taxPaise, line.cgstPaise + line.sgstPaise)
+        assertEquals(line.taxPaise, line.cgstPaise + line.sgstPaise + line.igstPaise + line.cessPaise)
 
         val zeroRate = GstCalculator.calculateLine(
             999L, 0, GstAmountMode.INCLUSIVE, GstSupplyType.INTER_STATE,
@@ -71,7 +71,7 @@ class GstCalculatorTest {
                 for (supply in GstSupplyType.values()) {
                     val line = GstCalculator.calculateLine(amount, rate, mode, supply)
                     assertEquals(line.taxablePaise + line.taxPaise, line.totalPaise)
-                    assertEquals(line.taxPaise, line.cgstPaise + line.sgstPaise + line.igstPaise)
+                    assertEquals(line.taxPaise, line.cgstPaise + line.sgstPaise + line.igstPaise + line.cessPaise)
                     when (supply) {
                         GstSupplyType.INTRA_STATE -> {
                             assertEquals(0L, line.igstPaise)
@@ -80,7 +80,7 @@ class GstCalculatorTest {
                         GstSupplyType.INTER_STATE -> {
                             assertEquals(0L, line.cgstPaise)
                             assertEquals(0L, line.sgstPaise)
-                            assertEquals(line.taxPaise, line.igstPaise)
+                            assertEquals(line.taxPaise, line.igstPaise + line.cessPaise)
                         }
                     }
                     when (mode) {
@@ -101,7 +101,41 @@ class GstCalculatorTest {
         assertEquals(first.cgstPaise + second.cgstPaise, totals.cgstPaise)
         assertEquals(first.sgstPaise + second.sgstPaise, totals.sgstPaise)
         assertEquals(first.igstPaise + second.igstPaise, totals.igstPaise)
+        assertEquals(first.cessPaise + second.cessPaise, totals.cessPaise)
         assertEquals(first.totalPaise + second.totalPaise, totals.totalPaise)
+    }
+
+    @Test fun exclusiveCessIsSeparateFromGst() {
+        val line = GstCalculator.calculateLine(
+            amountPaise = 10_000L,
+            rateBps = 1800,
+            mode = GstAmountMode.EXCLUSIVE,
+            supplyType = GstSupplyType.INTRA_STATE,
+            cessRateBps = 1000,
+        )
+        assertEquals(1800L, line.cgstPaise + line.sgstPaise)
+        assertEquals(1000L, line.cessPaise)
+        assertEquals(2800L, line.taxPaise)
+        assertEquals(2800L, line.cgstPaise + line.sgstPaise + line.igstPaise + line.cessPaise)
+        assertEquals(12_800L, line.totalPaise)
+    }
+
+    @Test fun inclusiveCessBackCalculatesTaxableValue() {
+        val line = GstCalculator.calculateLine(
+            amountPaise = 11_200L,
+            rateBps = 1800,
+            mode = GstAmountMode.INCLUSIVE,
+            supplyType = GstSupplyType.INTER_STATE,
+            cessRateBps = 1000,
+        )
+        assertEquals(8_750L, line.taxablePaise)
+        assertEquals(2_450L, line.taxPaise)
+        assertEquals(11_200L, line.totalPaise)
+        assertEquals(0L, line.cessPaise) // cess not applied on inclusive mode
+    }
+
+    @Test fun rejectsOutOfRangeCessRate() {
+        assertTrue(runCatching { GstCalculator.calculateLine(100L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE, 10_001) }.isFailure)
     }
 
     @Test fun rejectsNonFiniteOrOutOfRangeInputs() {

@@ -28,7 +28,24 @@ class HsnAggregatorTest {
         assertEquals(13_125L, summary[1].totalPaise)
         assertEquals(1200, summary[2].rateBps)
         assertEquals(120L, summary[2].igstPaise)
+        assertEquals(0L, summary[2].cessPaise)
         assertEquals(1_120L, summary[2].totalPaise)
+    }
+
+    @Test fun aggregatesCessPaiseAcrossLines() {
+        val entries = listOf(
+            HsnEntry("31051000", "KGS", 500, 1_000L, GstCalculator.calculateLine(10_000L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE, 1000)),
+            HsnEntry("31051000", "KGS", 500, 500L, GstCalculator.calculateLine(2_500L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE, 1000)),
+        )
+        val summary = HsnAggregator.summarize(entries)
+        assertEquals(1, summary.size)
+        assertEquals(12_500L, summary[0].taxablePaise)
+        assertEquals(1_875L, summary[0].taxPaise)
+        assertEquals(313L, summary[0].cgstPaise)
+        assertEquals(312L, summary[0].sgstPaise)
+        assertEquals(0L, summary[0].igstPaise)
+        assertEquals(1_250L, summary[0].cessPaise)
+        assertEquals(14_375L, summary[0].totalPaise)
     }
 
     @Test fun normalizesUqcCaseAndWhitespaceForGrouping() {
