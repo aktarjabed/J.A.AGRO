@@ -24,6 +24,7 @@ class InvoiceCalculatorTest {
         assertEquals(result.lines.map { it.taxablePaise }.sum(), result.taxablePaise)
         assertEquals(result.lines.map { it.taxPaise }.sum(), result.taxPaise)
         assertEquals(result.taxablePaise + result.taxPaise, result.grandTotalPaise)
+        assertEquals(result.lines.map { it.cessPaise }.sum(), result.cessPaise)
         assertEquals(result.discountAllocation.sum(), input.discountRequestedPaise.coerceAtMost(15_000L))
         assertTrue(result.discountAllocation.zip(result.lines).all { (d, l) -> d in 0L..l.taxablePaise })
     }
@@ -87,7 +88,47 @@ class InvoiceCalculatorTest {
         assertEquals(1, result.hsnSummary.size)
         assertEquals("31051000", result.hsnSummary[0].hsn)
         assertEquals(1_500L, result.hsnSummary[0].quantityMilli)
+        assertEquals(0L, result.hsnSummary[0].cessPaise)
         assertEquals(result.hsnSummary[0].taxablePaise + result.hsnSummary[0].taxPaise, result.hsnSummary[0].totalPaise)
+    }
+
+    @Test fun cessLinesAggregateIntoResult() {
+        val input = InvoiceCalculationInput(
+            lines = listOf(
+                InvoiceLineInput("Cess item", "31051000", "KGS", 1_000L, 10_000L, 500, GstAmountMode.EXCLUSIVE, 1000),
+            ),
+            discountRequestedPaise = 0L,
+            sellerGstin = seller,
+            placeOfSupplyStateCode = "29",
+            requestedDocumentType = null,
+            isCompositionDealer = false,
+        )
+        val result = InvoiceCalculator.compute(input)
+        assertEquals(1000L, result.lines[0].cessPaise)
+        assertEquals(1000L, result.cessPaise)
+        assertEquals(11_500L, result.grandTotalPaise)
+    }
+
+    @Test fun roundOffAdjustsGrandTotal() {
+        val input = InvoiceCalculationInput(
+            lines = listOf(line(10_000L, 1800, GstAmountMode.INCLUSIVE)),
+            discountRequestedPaise = 0L,
+            sellerGstin = seller,
+            placeOfSupplyStateCode = "29",
+            requestedDocumentType = null,
+            isCompositionDealer = false,
+            roundOffPaise = 1L,
+        )
+        val result = InvoiceCalculator.compute(input)
+        assertEquals(10_001L, result.grandTotalPaise)
+        assertEquals(1L, result.roundOffPaise)
+    }
+
+    @Test fun roundOffToNearestHelperWorks() {
+        assertEquals(0L, InvoiceCalculator.roundOffToNearest(10_000L, 100L))
+        assertEquals(50L, InvoiceCalculator.roundOffToNearest(10_050L, 100L))
+        assertEquals(50L, InvoiceCalculator.roundOffToNearest(9_950L, 100L))
+        assertEquals(-23L, InvoiceCalculator.roundOffToNearest(10_023L, 100L))
     }
 
     @Test fun rejectsEmptyLinesAndInvalidStateCode() {

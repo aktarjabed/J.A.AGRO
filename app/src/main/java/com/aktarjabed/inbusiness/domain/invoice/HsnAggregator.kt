@@ -29,6 +29,7 @@ data class HsnSummaryRow(
     val cgstPaise: Long,
     val sgstPaise: Long,
     val igstPaise: Long,
+    val cessPaise: Long,
     val totalPaise: Long,
 )
 
@@ -44,6 +45,7 @@ object HsnAggregator {
                 var cgst = 0L
                 var sgst = 0L
                 var igst = 0L
+                var cess = 0L
                 var total = 0L
                 for (item in items) {
                     quantity = Math.addExact(quantity, item.quantityMilli)
@@ -52,6 +54,7 @@ object HsnAggregator {
                     cgst = Math.addExact(cgst, item.line.cgstPaise)
                     sgst = Math.addExact(sgst, item.line.sgstPaise)
                     igst = Math.addExact(igst, item.line.igstPaise)
+                    cess = Math.addExact(cess, item.line.cessPaise)
                     total = Math.addExact(total, item.line.totalPaise)
                 }
                 HsnSummaryRow(
@@ -64,6 +67,7 @@ object HsnAggregator {
                     cgstPaise = cgst,
                     sgstPaise = sgst,
                     igstPaise = igst,
+                    cessPaise = cess,
                     totalPaise = total,
                 )
             }

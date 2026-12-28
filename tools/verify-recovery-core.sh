@@ -71,6 +71,9 @@ fun main() {
     )
     val normHsn = HsnAggregator.summarize(normEntries)
     check(normHsn.size == 1 && normHsn[0].uqc == "KGS" && normHsn[0].quantityMilli == 1500L)
+    check(runCatching { GstCalculator.calculateLine(100L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE, 10_001) }.isFailure)
+    val cessLine = GstCalculator.calculateLine(10_000L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE, 1000)
+    check(cessLine.cessPaise == 1000L && cessLine.taxPaise == 1500L && cessLine.totalPaise == 11_500L)
     val calcInput = com.aktarjabed.inbusiness.domain.invoice.InvoiceCalculationInput(
         lines = listOf(
             com.aktarjabed.inbusiness.domain.invoice.InvoiceLineInput("Input", "31051000", "KGS", 1000L, 10000L, 500, GstAmountMode.EXCLUSIVE),
@@ -84,7 +87,13 @@ fun main() {
     val calc = com.aktarjabed.inbusiness.domain.invoice.InvoiceCalculator.compute(calcInput)
     check(calc.documentType == DocumentType.TAX_INVOICE)
     check(calc.taxablePaise + calc.taxPaise == calc.grandTotalPaise)
+    check(calc.taxPaise == calc.cgstPaise + calc.sgstPaise + calc.igstPaise + calc.cessPaise)
     check(calc.discountAllocation.sum() == 500L)
+    val roundInput = calcInput.copy(roundOffPaise = 1L)
+    val roundCalc = com.aktarjabed.inbusiness.domain.invoice.InvoiceCalculator.compute(roundInput)
+    check(roundCalc.roundOffPaise == 1L)
+    check(roundCalc.grandTotalPaise == calc.grandTotalPaise + 1L)
+    check(com.aktarjabed.inbusiness.domain.invoice.InvoiceCalculator.roundOffToNearest(10_023L, 100L) == -23L)
     repeat(2000) {
         val amount = random.nextLong(0L, 10000000L)
         val rate = listOf(0, 25, 300, 500, 1200, 1800, 2800)[random.nextInt(7)]
@@ -92,7 +101,7 @@ fun main() {
             for (supply in GstSupplyType.values()) {
                 val line = GstCalculator.calculateLine(amount, rate, mode, supply)
                 check(line.taxablePaise + line.taxPaise == line.totalPaise)
-                check(line.taxPaise == line.cgstPaise + line.sgstPaise + line.igstPaise)
+                check(line.taxPaise == line.cgstPaise + line.sgstPaise + line.igstPaise + line.cessPaise)
             }
         }
     }
@@ -105,10 +114,10 @@ fun main() {
         HsnEntry("31051000", "KGS", 500, 500L, GstCalculator.calculateLine(2500L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE)),
     )
     val hsn = HsnAggregator.summarize(entries)
-    check(hsn.size == 1 && hsn[0].quantityMilli == 2000L && hsn[0].taxablePaise == 12500L && hsn[0].taxPaise == 625L)
+    check(hsn.size == 1 && hsn[0].quantityMilli == 2000L && hsn[0].taxablePaise == 12500L && hsn[0].taxPaise == 625L && hsn[0].cessPaise == 0L && hsn[0].cgstPaise == 313L && hsn[0].sgstPaise == 312L)
     val totals = InvoiceTotals.aggregate(listOf(intra, inter))
-    check(totals.totalPaise == 24567L)
-    println("PASS: discount, GSTIN, document policy incl. composition, GST line/invoice, HSN, supply-type invariants, and InvoiceCalculator facade")
+    check(totals.totalPaise == 24567L && totals.cessPaise == 0L)
+    println("PASS: discount, GSTIN, document policy incl. composition, GST line/invoice w/ cess, HSN, supply-type invariants, InvoiceCalculator facade + round-off")
 }
 KT
 kotlinc "$root"/*.kt "$work/Main.kt" -include-runtime -d "$work/core.jar"
