@@ -6,7 +6,16 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cat > "$work/Main.kt" <<'KT'
 import com.aktarjabed.inbusiness.domain.invoice.DiscountAllocator
+import com.aktarjabed.inbusiness.domain.invoice.DocumentType
+import com.aktarjabed.inbusiness.domain.invoice.GstAmountMode
+import com.aktarjabed.inbusiness.domain.invoice.GstCalculator
+import com.aktarjabed.inbusiness.domain.invoice.GstSupplyType
+import com.aktarjabed.inbusiness.domain.invoice.GstinValidator
+import com.aktarjabed.inbusiness.domain.invoice.HsnAggregator
+import com.aktarjabed.inbusiness.domain.invoice.HsnEntry
 import com.aktarjabed.inbusiness.domain.invoice.InvoiceDocumentPolicy
+import com.aktarjabed.inbusiness.domain.invoice.InvoiceTotals
+import java.math.BigDecimal
 import kotlin.random.Random
 fun main() {
     val random = Random(42)
@@ -18,18 +27,46 @@ fun main() {
         check(allocation.zip(gross).all { (a, g) -> a in 0L..g })
     }
     check(DiscountAllocator.allocate(listOf(100L, 100L, 100L, 100L), 2L).sum() == 2L)
+    check(DiscountAllocator.grossPaise(BigDecimal("123.45"), BigDecimal("10.005")) == 123512L)
     val seller = "29ABCDE1234F1ZW"
+    check(GstinValidator.isValid(seller))
+    check(!GstinValidator.isValid("29ABCDE1234F1ZX"))
     check(InvoiceDocumentPolicy.resolve(null, seller, 5.0) == "TAX_INVOICE")
     check(InvoiceDocumentPolicy.resolve(null, null, 0.0) == "BILL_OF_SUPPLY")
     check(InvoiceDocumentPolicy.resolve("TAX_INVOICE", seller, 0.0) == "TAX_INVOICE")
+    check(InvoiceDocumentPolicy.resolve(null, seller, 500L) == DocumentType.TAX_INVOICE)
     for (type in listOf("BILL_OF_SUPPLY", "CASH_MEMO", "UNKNOWN")) {
         check(runCatching { InvoiceDocumentPolicy.resolve(type, seller, 5.0) }.isFailure)
     }
     check(runCatching { InvoiceDocumentPolicy.resolve(null, null, 5.0) }.isFailure)
     check(runCatching { InvoiceDocumentPolicy.resolve("TAX_INVOICE", null, 0.0) }.isFailure)
     check(runCatching { InvoiceDocumentPolicy.resolve(null, seller, Double.NaN) }.isFailure)
-    println("PASS: 10000 discount cases, rounding regression and 9 invoice document policy checks")
+    check(runCatching { InvoiceDocumentPolicy.resolve(null, "29ABCDE1234F1ZX", 0L) }.isFailure)
+    repeat(2000) {
+        val amount = random.nextLong(0L, 10000000L)
+        val rate = listOf(0, 25, 300, 500, 1200, 1800, 2800)[random.nextInt(7)]
+        for (mode in GstAmountMode.values()) {
+            for (supply in GstSupplyType.values()) {
+                val line = GstCalculator.calculateLine(amount, rate, mode, supply)
+                check(line.taxablePaise + line.taxPaise == line.totalPaise)
+                check(line.taxPaise == line.cgstPaise + line.sgstPaise + line.igstPaise)
+            }
+        }
+    }
+    val intra = GstCalculator.calculateLine(10000L, 1800, GstAmountMode.INCLUSIVE, GstSupplyType.INTRA_STATE)
+    check(intra.taxablePaise == 8475L && intra.taxPaise == 1525L && intra.totalPaise == 10000L)
+    val inter = GstCalculator.calculateLine(12345L, 1800, GstAmountMode.EXCLUSIVE, GstSupplyType.INTER_STATE)
+    check(inter.igstPaise == 2222L && inter.cgstPaise == 0L && inter.sgstPaise == 0L)
+    val entries = listOf(
+        HsnEntry("31051000", "KGS", 500, 1500L, GstCalculator.calculateLine(10000L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE)),
+        HsnEntry("31051000", "KGS", 500, 500L, GstCalculator.calculateLine(2500L, 500, GstAmountMode.EXCLUSIVE, GstSupplyType.INTRA_STATE)),
+    )
+    val hsn = HsnAggregator.summarize(entries)
+    check(hsn.size == 1 && hsn[0].quantityMilli == 2000L && hsn[0].taxablePaise == 12500L && hsn[0].taxPaise == 625L)
+    val totals = InvoiceTotals.aggregate(listOf(intra, inter))
+    check(totals.totalPaise == 24567L)
+    println("PASS: 10000 discount cases, 2000 GST cases, GSTIN, document policy, HSN aggregation and invoice totals")
 }
 KT
-kotlinc "$root/DiscountAllocator.kt" "$root/InvoiceDocumentPolicy.kt" "$work/Main.kt" -include-runtime -d "$work/core.jar"
+kotlinc "$root"/*.kt "$work/Main.kt" -include-runtime -d "$work/core.jar"
 java -jar "$work/core.jar"

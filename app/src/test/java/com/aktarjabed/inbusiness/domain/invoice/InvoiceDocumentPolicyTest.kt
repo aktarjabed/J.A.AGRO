@@ -17,4 +17,23 @@ class InvoiceDocumentPolicyTest {
         assertTrue(runCatching { InvoiceDocumentPolicy.resolve("TAX_INVOICE", null, 0.0) }.isFailure)
         assertTrue(runCatching { InvoiceDocumentPolicy.resolve(null, seller, Double.NaN) }.isFailure)
     }
+
+    @Test fun resolvesTypedDocumentsFromPaiseAndValidatesGstin() {
+        val seller = "29ABCDE1234F1ZW"
+        assertEquals(
+            DocumentType.TAX_INVOICE,
+            InvoiceDocumentPolicy.resolve(null, seller, 500L),
+        )
+        assertEquals(
+            DocumentType.BILL_OF_SUPPLY,
+            InvoiceDocumentPolicy.resolve(null, null, 0L),
+        )
+        assertEquals(
+            DocumentType.CASH_MEMO,
+            InvoiceDocumentPolicy.resolve(DocumentType.CASH_MEMO, null, 0L),
+        )
+        assertTrue(runCatching { InvoiceDocumentPolicy.resolve(null, "29ABCDE1234F1ZX", 0L) }.isFailure)
+        assertTrue(runCatching { InvoiceDocumentPolicy.resolve(null, seller, -1L) }.isFailure)
+        assertTrue(runCatching { InvoiceDocumentPolicy.resolve(DocumentType.BILL_OF_SUPPLY, seller, 1L) }.isFailure)
+    }
 }
